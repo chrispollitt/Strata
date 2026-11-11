@@ -11,7 +11,7 @@ perl2='s/^\s*\d{4}-//;/^(\d{2})-(\d{2})/ and push(@{$d{$1}} , $2);END{for $k (so
 . ~/user_bash/Foo_Bar.bash
 
 function meshdb() {
-  PGPASSWORD="$(foo -p mesh)" psql -h mesh -U mesh -d mesh
+  PGPASSWORD="$(auth get postgres mesh mesh 2>/dev/null || foo -p mesh)" psql -h mesh -U mesh -d mesh
 }
 
 echo "TODAY = $(date +'%Y-%m-%d')"
