@@ -14,6 +14,20 @@ use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
 
+# The mesh database login: auth first (the service record postgres mesh mesh, so no vault unlock), the old foo() as the
+# fallback (to remove in Phase 5).  The secret never goes on a command line.
+sub mesh_login {
+  if (open(my $fh, '-|', 'auth', 'get', 'postgres', 'mesh', 'mesh')) {
+    my $p = <$fh>;
+    close($fh);
+    if ($? == 0 && defined $p) {
+      chomp $p;
+      return ('mesh', $p) if length $p;
+    }
+  }
+  return foo('mesh');
+}
+
 our $Csv_ext   = '.csv';
 our $Xls_ext   = '.xlsx';
 our $Xls_file  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' . $Xls_ext;
@@ -42,7 +56,7 @@ sub main(@argv) {
     }
   ) or die "Cannot connect: $DBI::errstr";
   my $dbh2 = DBI->connect(
-    "dbi:Pg:dbname=mesh;host=mesh", foo('mesh'), {
+    "dbi:Pg:dbname=mesh;host=mesh", mesh_login(), {
       AutoCommit => 0,
       RaiseError => 1,
     }
@@ -96,7 +110,7 @@ echo "select distinct date(logtime) from logs where firstname = 'Garbage' order 
 
 -----------------------------------------------------
 
-PGPASSWORD="$(foo -p mesh)" psql -h mesh -U mesh -d mesh
+PGPASSWORD="$(auth get postgres mesh mesh)" psql -h mesh -U mesh -d mesh
 
 \h        HELP
 \l        LIST DATABSES
