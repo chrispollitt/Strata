@@ -17,7 +17,21 @@ our $User = undef;
 our $Pass = undef;
 
 sub initg() {
-  ($User,$Pass) = foo($Host);
+  # auth first (login, a tab, the secret; the secret never goes on a command line), the old foo() as the fallback
+  # (remove it in Phase 5 of net-utils/TO-DO.txt)
+  my $got = '';
+  if (open(my $fh, '-|', 'auth', 'get', 'imaps', $Host, '--with-login')) {
+    local $/;
+    $got = <$fh> // '';
+    close($fh) or $got = '';
+  }
+  chomp $got;
+  my ($u, $p) = split(/\t/, $got, 2);
+  if (defined $p and length $u and length $p) {
+    ($User, $Pass) = ($u, $p);
+  } else {
+    ($User, $Pass) = foo($Host);
+  }
 }
 
 sub check() {
