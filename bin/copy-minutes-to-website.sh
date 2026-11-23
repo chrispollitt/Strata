@@ -22,7 +22,7 @@ iso8601_regex="^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 cd "${BASH_SOURCE[0]%/*}"
 if [[ -z $1 ]]; then
   ./check_email.pl
-  code=$(/home/chris/bin/get2fa_code.py | tr -d '[:space:]')
+  code=$(auth totp whatwelove.org whatwelo | tail -1 | tr -d '[:space:]')
   echo "$code" | ssh "$host2u" id
 fi
 

@@ -6,7 +6,6 @@ use Excel2CSV;
 use DBI;
 use DBD::CSV;
 use DBD::Pg;
-use Foo_Bar;
 use Data::Dumper;
 use FindBin qw($Bin);
 use File::Copy;
@@ -14,8 +13,8 @@ use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
 
-# The mesh database login: auth first (the service record postgres mesh mesh, so no vault unlock), the old foo() as the
-# fallback (to remove in Phase 5).  The secret never goes on a command line.
+# The mesh database login from the vault (the service record postgres mesh mesh, so no vault unlock).  The secret never
+# goes on a command line.
 sub mesh_login {
   if (open(my $fh, '-|', 'auth', 'get', 'postgres', 'mesh', 'mesh')) {
     my $p = <$fh>;
@@ -25,7 +24,7 @@ sub mesh_login {
       return ('mesh', $p) if length $p;
     }
   }
-  return foo('mesh');
+  die "mesh_login: auth has no postgres record for mesh (is auth installed here?)\n";
 }
 
 our $Csv_ext   = '.csv';
