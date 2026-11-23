@@ -5,9 +5,8 @@ PATH="$PATH:/cygdrive/c/Program Files (x86)/Minimal ADB and Fastboot/"
 function main {
   local buzz="${1?1st arg must be BuzzCode (not unit!)}"
   local utel="${2?2nd arg must be local TelNumber}"
-  . ~/user_bash/Foo_Bar.bash
   local -a up
-  up=($(foo "lmephone"))
+  up=($(auth get phone lmephone --no-domain --with-login))
   local tele="${up[0]}"
   local pass="${up[1]}"
   local prog='*11'"$buzz$utel"'#'

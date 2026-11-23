@@ -7,7 +7,6 @@ use Net::SMTP;
 use Email::MIME;
 use Data::Dumper;
 use File::Slurp;
-use Foo_Bar;
 use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
@@ -17,8 +16,7 @@ our $User = undef;
 our $Pass = undef;
 
 sub initg() {
-  # auth first (login, a tab, the secret; the secret never goes on a command line), the old foo() as the fallback
-  # (remove it in Phase 5 of net-utils/TO-DO.txt)
+  # the login and secret come from the vault (auth get: login, a tab, the secret; the secret never goes on a command line)
   my $got = '';
   if (open(my $fh, '-|', 'auth', 'get', 'imaps', $Host, '--with-login')) {
     local $/;
@@ -30,7 +28,7 @@ sub initg() {
   if (defined $p and length $u and length $p) {
     ($User, $Pass) = ($u, $p);
   } else {
-    ($User, $Pass) = foo($Host);
+    die "check_email.pl: auth has no imaps login for $Host (vault locked? ssh -t cpbee auth unlock)\n";
   }
 }
 
