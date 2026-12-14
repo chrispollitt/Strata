@@ -13,7 +13,9 @@ draws it on the panel only if it is new. A failure leaves the panel as it is.
 """
 import argparse
 import configparser
+import contextlib
 import hashlib
+import io
 import os
 import sys
 import tempfile
@@ -26,6 +28,7 @@ DEFAULTS = {
     "image": "/var/lib/enterphone-display/directory.png",
     "url": "",              # optional: fetch the image from here first
     "state": "/var/lib/enterphone-display/last.sha256",
+    "lock": "/var/lib/enterphone-display/lock",     # one run at a time: the 15-minute check and the nightly refresh must not overlap
     "width": "1872",
     "height": "1404",
     "vcom": "-2.06",        # printed on the panel's flex cable
@@ -38,15 +41,29 @@ def log(msg):
 
 
 def load_config(path):
-    cp = configparser.ConfigParser(defaults=DEFAULTS)
+    cp = configparser.ConfigParser(defaults=DEFAULTS, interpolation=None)   # a "%" in a URL is just a "%"
     cp.add_section("display")
     if path and Path(path).exists():
         cp.read(path)
     return cp["display"]
 
 
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+@contextlib.contextmanager
+def locked(path):
+    """Hold an exclusive lock on path while the block runs (waits for another run to finish)."""
+    try:
+        import fcntl
+    except ImportError:          # not on Linux (a dry run on a desktop): nothing to protect
+        yield
+        return
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def fetch(url, dest):
@@ -68,11 +85,12 @@ def fetch(url, dest):
     return True
 
 
-def check_image(path, width, height):
-    img = Image.open(path)
-    if img.size != (width, height):
-        raise ValueError(f"image is {img.size[0]}x{img.size[1]}, panel is {width}x{height}")
-    return img.convert("L")
+def check_image(data, width, height):
+    """The image in these PNG bytes as greyscale, if it is the size of the panel."""
+    with Image.open(io.BytesIO(data)) as img:
+        if img.size != (width, height):
+            raise ValueError(f"image is {img.size[0]}x{img.size[1]}, panel is {width}x{height}")
+        return img.convert("L")
 
 
 def draw(img, cfg, clear):
@@ -89,14 +107,7 @@ def draw(img, cfg, clear):
     display.draw_full(constants.DisplayModes.GC16)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", default="/etc/enterphone-display.conf")
-    ap.add_argument("--force", action="store_true")
-    ap.add_argument("--dry-run", action="store_true")
-    args = ap.parse_args()
-
-    cfg = load_config(args.config)
+def run(args, cfg):
     image, state = Path(cfg["image"]), Path(cfg["state"])
     width, height = int(cfg["width"]), int(cfg["height"])
 
@@ -106,13 +117,15 @@ def main():
         log(f"no image at {image}")
         return 1
 
+    # read the file once: the image that is checked, hashed and drawn is the same one
+    data = image.read_bytes()
     try:
-        img = check_image(image, width, height)
+        img = check_image(data, width, height)
     except Exception as e:
         log(f"bad image, panel left as it is: {e}")
         return 1
 
-    new = sha256(image)
+    new = sha256(data)
     old = state.read_text().strip() if state.exists() else ""
     if new == old and not args.force:
         log("unchanged")
@@ -131,6 +144,20 @@ def main():
     state.write_text(new + "\n")
     log(f"drew {image} ({new[:12]})")
     return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default="/etc/enterphone-display.conf")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    if args.dry_run:
+        return run(args, cfg)
+    with locked(cfg["lock"]):      # the panel is driven by one run at a time
+        return run(args, cfg)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 [Unit]
 Description=Daily full refresh of the enterphone display (clears ghosting)
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot

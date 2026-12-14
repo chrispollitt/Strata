@@ -1,6 +1,7 @@
 [Unit]
 Description=Redraw the enterphone directory if it changed
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
