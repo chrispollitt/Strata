@@ -96,7 +96,7 @@ main ${1+"$@"} && update_display
 # --------------------------------
 
 # cd ~/OneDrive/!Shared/Strata/docs/tmp
-# echo "select owner_list,buzz from owners1 where lower(owner_list) like '%geet%'"|csvsql
+# echo "select owner,buzzer from owners1 where lower(owner) like '%geet%'"|csvsql
 
 # Hayes Commands
 # P - Pulse Dial

@@ -85,7 +85,7 @@ sub main(@argv) {
   for my $fobid (sort keys %$unused) {
     my $ownerid = $$unused{$fobid}{userid};
     my $suite = $$fobs{$ownerid}{firstname};
-    my $owner = $$owners{$suite}{owner_list} || $suite;
+    my $owner = $$owners{$suite}{owner} || $suite;
     $suite = uc substr($suite,0,3);
     print "$fobid  $suite  $owner\n";
   }

@@ -28,8 +28,8 @@ larger text (about 14 pt, against 10 pt on paper).
 It does what the "Enterphone Directory Inset Only" workbook does:
 
 1. Read the `All Units` sheet.
-2. Split `Enterphone Name` on `/` into two name cells.
-3. Keep the rows that have a Buzz code.
+2. Split `Enterphone_Display` on `/` into two name cells.
+3. Keep the rows that have a Buzzer code.
 4. Sort by the first name column, ignoring case.
 5. Lay the rows out in columns, one font size for the whole sheet (the largest
    that fits every name), then threshold to black and white.

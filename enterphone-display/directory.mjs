@@ -27,14 +27,14 @@ const cell = (row, name) => {
   return v == null ? "" : String(v.result ?? v).trim();
 };
 
-// As in the spreadsheet's query: split "Enterphone Name" on "/", keep Buzz.
+// As in the spreadsheet's query: split "Enterphone_Display" on "/", keep Buzz.
 // Rows are kept by having a Buzz code (rather than dropping the last 2).
 const rows = [];
 ws.eachRow((row, n) => {
   if (n === 1) return;
-  const buzz = Number(cell(row, "Buzz"));
+  const buzz = Number(cell(row, "Buzzer"));
   if (!Number.isInteger(buzz) || buzz <= 0) return;
-  const [name1 = "", name2 = ""] = cell(row, "Enterphone Name").split("/").map((s) => s.trim());
+  const [name1 = "", name2 = ""] = cell(row, "Enterphone_Display").split("/").map((s) => s.trim());
   rows.push({ name1, name2, buzz, suite: Number(cell(row, "Suite")) });
 });
 rows.sort((a, b) => a.name1.localeCompare(b.name1, "en", { sensitivity: "base" }));
