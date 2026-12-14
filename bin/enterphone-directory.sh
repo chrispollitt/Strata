@@ -18,6 +18,9 @@ usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit "${1:-2}"
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 ed="$here/../enterphone-display"
 
+# Under Cygwin node is the Windows build, which cannot read /home/... paths: hand it Windows-style ones.
+winpath() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+
 [[ $# -ge 1 ]] || usage
 mode=$1; shift
 
@@ -32,7 +35,14 @@ command -v node >/dev/null || { echo "enterphone-directory.sh: node is not insta
 
 case $mode in
   print)
-    exec node "$ed/inset.mjs" "$@"
+    args=()
+    while [[ $# -gt 0 ]]; do
+      case $1 in
+        --xlsx|--out) [[ $# -ge 2 ]] || usage; args+=("$1" "$(winpath "$2")"); shift 2 ;;
+        *) args+=("$1"); shift ;;
+      esac
+    done
+    exec node "$(winpath "$ed/inset.mjs")" "${args[@]}"
     ;;
   panel)
     if [[ ${1:-} == --build-only ]]; then
