@@ -32,6 +32,34 @@ sub initg() {
   }
 }
 
+# Save PDF attachments only if their name is what copy-minutes-to-website.sh picks up (VR0180-*inutes.pdf); --all-pdfs keeps every PDF.
+our $All_pdfs   = grep { $_ eq '--all-pdfs' } @ARGV;
+our $Minutes_re = qr/^VR0180-.*inutes\.pdf$/;
+
+# An attachment name is the sender's text: keep only a plain file name (no directories, no odd characters), ending .pdf.
+sub safe_name($name) {
+  $name =~ s{^.*[/\\]}{};                       # basename, whichever slash it uses
+  $name =~ s/[^\w .,()&+'-]/_/g;                # nothing but word characters, blanks and a few marks
+  $name =~ s/^[.\s]+//;                         # no hidden or blank-led names
+  $name = 'attachment.pdf' unless length $name;
+  $name .= '.pdf' unless $name =~ /\.pdf$/i;
+  return $name;
+}
+
+# Write to Downloads without overwriting an identical file and without leaving a half-written one for the next script to find.
+sub save_pdf($name, $body) {
+  my $dir = $ENV{HOME} . '/Downloads';
+  -d $dir or die "check_email.pl: no such directory: $dir\n";
+  my $dest = "$dir/" . safe_name($name);
+  if (-e $dest and -s $dest == length($body) and read_file($dest, binmode => ':raw') eq $body) {
+    print "Info: already have $dest\n";
+    return;
+  }
+  write_file("$dest.part", { binmode => ':raw' }, $body);
+  rename("$dest.part", $dest) or die "check_email.pl: cannot rename $dest.part: $!\n";
+  print "Info: saved $dest\n";
+}
+
 sub check() {
   # Create the object
   my $imap = Net::IMAP::Simple->new(
@@ -47,31 +75,31 @@ sub check() {
   }
    
   # Print the subject's of all the messages in the INBOX
-  my $nm = $imap->select('INBOX');   
+  my $nm = $imap->select('INBOX');
+  defined $nm or die "Cannot select INBOX: " . $imap->errstr . "\n";
   print "Info: inbox listing:\n";
   for(my $i = 1; $i <= $nm; $i++) {
     my $star = " ";
     $star    = "*" unless($imap->seen($i));  # Unread      
-    my $msg  = Email::MIME->new(join '', @{ $imap->get($i) } ); 
+    my $lines = $imap->get($i);
+    if (!$lines) {
+      print STDERR "Warning: cannot fetch message $i: " . $imap->errstr . "\n";
+      next;
+    }
+    my $msg  = Email::MIME->new(join '', @$lines);
     print "--------------------------------------------\n";    
-    printf("%s[%03d] %s %s\n", $star, $i, $msg->header('From'), $msg->header('Subject'));
+    printf("%s[%03d] %s %s\n", $star, $i, $msg->header('From') // '', $msg->header('Subject') // '');
 #    print "--body 0:\n" . $msg->body . "\n" if(length $msg->body);
-    my $j=1;
     $msg->walk_parts( sub {
       my ($part) = @_;
       return if $part->subparts; # multipart
       print "content_type: " . $part->content_type . "\n";
-      if ( ($part->content_type =~ m,text/plain,i) and (length $part->body)) {
-#        print "--body $j:\n" . $part->body . "\n";
-      } elsif(
-        (defined $part->filename) and 
-        ($part->filename =~ /\.(pdf)$/i) and 
-        (defined $part->body) and
-        (length $part->body)
-      ) {
-        write_file($ENV{HOME} . '/Downloads/' . $part->filename, $part->body);
-      }
-      $j++;
+      my $name = $part->filename;
+      return unless defined $name and $name =~ /\.pdf$/i;
+      return unless $All_pdfs or safe_name($name) =~ $Minutes_re;
+      my $body = $part->body;
+      return unless defined $body and length $body;
+      save_pdf($name, $body);
     });
   }
   

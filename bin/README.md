@@ -10,7 +10,7 @@ directory, so cron jobs and shells use the repo copy directly.
 | `check_garbage.sh` | Lists the days the "Garbage" fob was used, by querying the `mesh` Postgres database with `psql`. Writes `check_garbage.out`. |
 | `fob-log-query.pl` | Joins owners from `Contacts & Roles.xlsx` with fobs in the `mesh` database. |
 | `unit-query.pl` | Looks up a unit, buzz code, owner, owner phone, renter, renter phone, enterphone name, fob, key, laundry card or parking stall across the strata spreadsheets and the `mesh` database. |
-| `check_email.pl` | Lists the inbox of the strata Gmail account over IMAP. |
+| `check_email.pl [--all-pdfs]` | Lists the inbox of the strata Gmail account over IMAP and saves the minutes PDFs (`VR0180-*inutes.pdf`; `--all-pdfs` = every PDF) to `~/Downloads`, skipping ones it already has. |
 | `copy-minutes-to-website.sh` | Fetches the meeting minutes from email and copies them to the website over ssh/scp. |
 | `update-welcome-pdf.sh` | Copies the Welcome Brochure PDF to the website with `scp`. |
 | `node/` | Node ports of `check_email` and `fob-log-query` (work in progress). |
