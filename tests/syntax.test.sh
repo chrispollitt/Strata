@@ -5,7 +5,7 @@ source "$(dirname "$0")/lib.sh"
 cd "$repo" || exit 1
 
 echo "shell syntax"
-for f in bin/*.sh enterphone-display/*.sh tests/*.sh; do
+for f in setup.sh bin/*.sh enterphone-display/*.sh tests/*.sh; do
   if bash -n "$f" 2>/dev/null; then ok "$f"; else bad "$f" "$(bash -n "$f" 2>&1 | head -1)"; fi
 done
 
