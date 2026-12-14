@@ -7,7 +7,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { defaultXlsx, loadEntries } from "./entries.mjs";
+import { defaultXlsx, loadEntries, shorten } from "./entries.mjs";
 
 const die = (msg) => { console.error(`inset.mjs: ${msg}`); process.exit(1); };
 
@@ -64,6 +64,10 @@ function box(x, top, w, rightColor = LINE) {
 
 const textW = (text, size) => font.widthOfTextAtSize(printable(text), size);
 function put(text, x, top, w, align = "left", size = FONT) {
+  if (textW(text, size) > w - 2 * PAD) {            // too long at full size: "Last, First" becomes "Last, F." before anything shrinks
+    const short = shorten(text);
+    if (short !== text && textW(short, size) <= w - 2 * PAD) { console.warn(`note: "${text}" printed as "${short}"`); text = short; }
+  }
   const s = printable(text);
   if (!s) return;
   let shown = s;
@@ -83,13 +87,21 @@ function drawHalf(list, x, [w1, w2, w3], dark) {
     const top = PAGE_H - (Y0 + i * ROW);
     if (r.name2) {                                   // two names: a cell each, the split follows the text (long names get room)
       const total = w1 + w2;
+      let n1 = r.name1, n2 = r.name2;
+      const tooLong = () => textW(n1, FONT) + textW(n2, FONT) + 4 * PAD > total;
+      for (const which of textW(n1, FONT) >= textW(n2, FONT) ? [1, 2] : [2, 1]) {   // "Last, First" -> "Last, F.", longest first
+        if (!tooLong()) break;
+        const was = which === 1 ? n1 : n2, short = shorten(was);
+        if (short === was) continue;
+        console.warn(`note: "${was}" printed as "${short}"`);
+        if (which === 1) n1 = short; else n2 = short;
+      }
       let size = FONT;
-      while (size > MIN_FONT && textW(r.name1, size) + textW(r.name2, size) + 4 * PAD > total) size -= 0.5;
-      const spare = total - textW(r.name1, size) - textW(r.name2, size) - 4 * PAD;
-      const t1 = textW(r.name1, size), t2 = textW(r.name2, size);
+      while (size > MIN_FONT && textW(n1, size) + textW(n2, size) + 4 * PAD > total) size -= 0.5;
+      const t1 = textW(n1, size), t2 = textW(n2, size), spare = total - t1 - t2 - 4 * PAD;
       const c1 = spare >= 0 ? t1 + 2 * PAD + spare / 2 : total * t1 / (t1 + t2);     // too long even when small: share the room by length
       box(x, top, c1); box(x + c1, top, total - c1);
-      put(r.name1, x, top, c1, "left", size); put(r.name2, x + c1, top, total - c1, "left", size);
+      put(n1, x, top, c1, "left", size); put(n2, x + c1, top, total - c1, "left", size);
     } else {                                         // one name: one cell across both
       box(x, top, w1 + w2);
       put(r.name1, x, top, w1 + w2);                 // a long name shrinks only if it would not fit across both

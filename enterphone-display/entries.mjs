@@ -53,6 +53,22 @@ export async function loadEntries(xlsx) {
   rows.sort((a, b) => a.name1.localeCompare(b.name1, "en", { sensitivity: "base" }));
   for (const r of rows) {
     if (!r.name1 || r.name1 === "?") console.warn(`warning: suite ${r.suite} has no enterphone name`);
+    for (const n of [r.name1, r.name2]) {
+      if (n && n !== "?" && !conforms(n)) console.warn(`warning: suite ${r.suite}: "${n}" does not follow the naming convention (Last, First | Last, F. | Last | L., F.)`);
+    }
   }
   return rows;
 }
+
+// The convention for Enterphone_Display names: "Last, First", "Last, F.", "Last", or initials only ("L., F.").
+const LAST = "\\p{Lu}[\\p{L}'’ -]*";
+const FORMS = [
+  new RegExp(`^${LAST}$`, "u"),                          // Last
+  new RegExp(`^${LAST}, \\p{Lu}[\\p{L}'’-]+$`, "u"),     // Last, First
+  new RegExp(`^${LAST}, \\p{Lu}\\.$`, "u"),              // Last, F.
+  new RegExp(`^\\p{Lu}\\., \\p{Lu}\\.$`, "u"),           // L., F.
+];
+export const conforms = (name) => FORMS.some((re) => re.test(name));
+
+// Shorter form of a name that is too long to print: "Last, First" becomes "Last, F." (anything else is returned as it is).
+export const shorten = (name) => name.replace(/^(.+, )(\p{Lu})[\p{L}'’-]{2,}$/u, "$1$2.");

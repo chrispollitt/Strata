@@ -43,6 +43,14 @@ is a different size from the e-ink panel, so only the data is shared
 `program_enterphone.sh` rewrites the PDF after every successful run (and, when `ENTERPHONE_DISPLAY_HOST` is set, the panel image),
 so the paper and the panel are built from the same data at the same moment. Run `node inset.mjs` by hand after editing the sheet.
 
+## Name convention
+
+`Enterphone_Display` holds one or two names separated by `/`. Each name is
+`Last, First`, `Last, F.`, `Last`, or initials only, `L., F.`. The scripts warn
+about any other form (`?`, meaning no name yet, gets its own warning). On the
+paper insert, a `Last, First` that does not fit is printed as `Last, F.` before
+the text is shrunk or cut with an ellipsis, and a note says so.
+
 ## How it works
 
 Both outputs do what the "Enterphone Directory Inset Only" workbook did (`entries.mjs`):
