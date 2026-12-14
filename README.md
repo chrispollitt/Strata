@@ -36,7 +36,7 @@ never be: this repository is public. See [Privacy](#privacy).
 ```sh
 bin/unit-query.pl unit 301               # one unit: buzz code, owner, phones, fobs, keys, laundry card, parking
 bin/unit-query.pl owner smith         # search by owner, phone, renter, fob, key, ... (no arguments: every unit)
-                                         # (a table on a terminal; plain text when piped; STRATA_TABLE=box|plain|pager to choose)
+                                         # (on a terminal: a wrapped table through less; piped: plain text; STRATA_TABLE=box|plain|pager to choose)
 bin/add_fob.sh 301 12345                 # add a fob to a unit in MESH
 bin/program_enterphone.sh 565 6045550100 # program a buzz code to ring a phone (needs the Android phone on adb)
 bin/check_email.pl                       # fetch new council-minutes PDFs from the mailbox into ~/Downloads

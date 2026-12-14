@@ -52,12 +52,17 @@ cell in `Key Log.xlsx`. The check is `bin/lib/Strata/Data.pm`.
 
 `fob-log-query.pl` and `unit-query.pl` print through `lib/Strata/Table.pm`:
 
-- on a **terminal** with `Term::TablePrint` installed: its interactive viewer, as `/usr/local/bin/csvsql` shows tables
-  (arrow keys, `q` to leave);
-- on a terminal without it: a boxed ASCII table;
+- on a **terminal**: a boxed ASCII table.
+  - Long values are **wrapped** (at spaces and after commas) so that the table fits the terminal width: `$COLUMNS` if it is
+    set and exported, otherwise the terminal's own size. The widest columns give up width first.
+  - If the terminal is too narrow even with everything wrapped, the script says so on stderr and exits with status 1:
+    `unit-query.pl: the terminal is 80 columns wide but this table needs at least 104 (widen the terminal, or use STRATA_TABLE=plain)`.
+  - The table goes through a **pager** (`less -FRX`: a table that fits the screen is just printed and stays on screen; a longer
+    one is paged, `q` to leave). The pager is `STRATA_PAGER`, else `PAGER`, else `less`; `STRATA_PAGER=off` switches it off.
 - **piped or redirected**: the plain text the scripts always printed (one line per unit, names in quotes), so `grep`,
-  `awk` and other scripts keep working.
+  `awk` and other scripts keep working. No wrapping, no pager (unless `$COLUMNS` is exported and `STRATA_TABLE=box` forces a box).
 
-`STRATA_TABLE=plain|box|pager` forces one of them, for example `STRATA_TABLE=box unit-query.pl | less`.
+`STRATA_TABLE=plain|box|pager` forces one of them, for example `STRATA_TABLE=box unit-query.pl | less -S`. `pager` is the
+interactive `Term::TablePrint` viewer that `/usr/local/bin/csvsql` uses (arrow keys, `q`); it needs that module and has its own paging.
 
 Tests for these scripts are in `../tests` (`tests/run.sh`); see the top-level README.
