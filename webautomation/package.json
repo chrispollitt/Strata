@@ -1,0 +1,8 @@
+{
+  "name": "strata-webautomation",
+  "private": true,
+  "description": "Playwright tests that drive the MESH admin site for Strata (used by bin/add_fob.sh)",
+  "devDependencies": {
+    "@playwright/test": "1.25.1"
+  }
+}
