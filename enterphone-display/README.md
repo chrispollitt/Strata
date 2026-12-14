@@ -8,7 +8,7 @@ e-ink display (about 6.2 x 4.7 in).
 ## Usage
 
 The usual way in is `bin/enterphone-directory.sh print` (paper insert PDF) or `bin/enterphone-directory.sh panel` (e-ink image
-to the Pi), which call the scripts below. Run them directly for the options.
+to the Pi, after you have looked at it and said yes), which call the scripts below. Run them directly for the options.
 
 ```sh
 npm install
