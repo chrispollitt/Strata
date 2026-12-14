@@ -140,7 +140,7 @@ sub main(@argv) {
     my $suite = $$userids{$ownerid}{firstname};
     my $osuite = $suite;
     $suite = uc substr($suite,0,3);
-    $$owners{$suite}{owner_list} = $osuite unless($$owners{$suite}{owner_list});
+    $$owners{$suite}{owner} = $osuite unless($$owners{$suite}{owner});
     $fobs{$suite} .= "$fobid,";
   }
   # KEYS
@@ -151,7 +151,7 @@ sub main(@argv) {
 		my $osuite = $suite;
     $suite = uc substr($suite,0,3);
     $keys{$suite} .= "$keyid,";
-    $$owners{$suite}{owner_list} = $osuite unless($$owners{$suite}{owner_list});
+    $$owners{$suite}{owner} = $osuite unless($$owners{$suite}{owner});
   }
   # Laundry CARDS
   my %lcards;
@@ -176,7 +176,7 @@ sub main(@argv) {
     $parkings{$suite} .= "$parking";
     $parkings{$suite} =~ s/,+$//g;
 		if($suite eq "BLD") {
-			$$owners{$suite}{owner_list} = "Building";
+			$$owners{$suite}{owner} = "Building";
 		}
   }
   # Print output
@@ -184,10 +184,13 @@ sub main(@argv) {
   my %all_suites = map { $_ => 1 } (keys %fobs, keys %keys, keys %lcards, keys %parkings);
   for my $suite (sort {$a cmp $b} keys %all_suites) {	
      $unit  = $suite;
-     $owner = ($$owners{$suite}{owner_list} // "");
-     $buzz  = $$owners{$suite}{buzz} || "000";
-     $phone = $$owners{$suite}{phone} || "000-000-0000";
+     $owner = ($$owners{$suite}{owner} // "");
+     $buzz  = $$owners{$suite}{buzzer} || "000";
+     $phone = $$owners{$suite}{owner_phone} // "";
+     $phone =~ s/^\s+|\s+$//g;
      $phone =~ s/\(//g; $phone =~ s/\) ?/-/g;
+     $phone =~ s/^(\d{3})(\d{3})(\d{4})$/$1-$2-$3/;   # the sheet now holds bare 10 digits
+     $phone ||= "000-000-0000";
      $fobl  = $fobs{$suite}   || "(none)";
      $keyl  = $keys{$suite}   || "(none)";
      $lcardl= $lcards{$suite} || "(none)";
@@ -232,15 +235,17 @@ main($0, @ARGV);
 
 __END__
 
-"Owner List",Suite,"Enterphone Name",Buzz,Phone,Phone2,Email,Facebook,Year,NOTES
+Suite,Owner,Renter,Enterphone_Display,Buzzer,Owner_Phone,Renter_Phone,Parking_Stall,Owner_Email,Facebook,Year,NOTES
 
-F 'buzz'            => 905
-  'email'           => 'firstlast@gmail.com'
-* 'enterphone_name' => 'Lastname'
-  'facebook'        => 'firstlast'
-  'notes'           => ''
-  'owner_list'      => 'First Last'
-* 'phone'           => '604-555-1212'
-  'phone2'          => ''
-F 'suite'           => 308
-  'year'            => 2017
+F 'suite'             => 308
+* 'owner'             => 'First Last'
+  'renter'            => ''
+  'enterphone_display' => 'Lastname'
+* 'buzzer'            => 905
+* 'owner_phone'       => '6041234567'   (bare digits; formatted to 604-123-4567 on output)
+  'renter_phone'      => ''
+  'parking_stall'     => 24
+  'owner_email'       => 'firstlast@gmail.com'
+  'facebook'          => 'firstlast'
+  'year'              => 2017
+  'notes'             => ''
