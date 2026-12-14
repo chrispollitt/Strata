@@ -8,3 +8,5 @@ vcom = -2.06
 width = 1872
 height = 1404
 # rotate = CW
+# Lock file: only one run at a time drives the panel (default shown).
+# lock = /var/lib/enterphone-display/lock

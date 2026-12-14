@@ -8,7 +8,7 @@ hardware arrives; the rest can be tried with `--dry-run`.
 ## How the image gets there
 
 On your computer, `../publish.sh [user@]host` rebuilds `directory.png` and
-copies it to `/var/lib/enterphone-display/` on the Pi. Alternatively set
+copies it to `/var/lib/enterphone-display/` on the Pi. It copies under a temporary name and renames it on the Pi, so a half-written image is never drawn. Alternatively set
 `url` in the config and the Pi fetches it itself. The image contains resident
 names, so keep it on the local network.
 
@@ -42,6 +42,8 @@ names, so keep it on the local network.
 - Every 15 minutes (and a minute after boot) it checks the image; it draws
   only if its hash differs from the last one drawn.
 - Every night at 03:30 it clears the panel and redraws, to remove ghosting.
+- Runs take an exclusive lock (`lock` in the config), so the 15-minute check and the nightly
+  refresh never drive the panel at the same time; the second one waits.
 - A missing, wrongly sized or unreadable image, or a failed fetch or draw,
   leaves the panel as it is and is retried on the next run. See
   `journalctl -u enterphone-display`.
