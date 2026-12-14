@@ -38,4 +38,16 @@ directory, so cron jobs and shells use the repo copy directly.
 - The repo is public. Don't commit resident data (spreadsheets, fob logs) or
   credentials.
 
+## Table output
+
+`fob-log-query.pl` and `unit-query.pl` print through `lib/Strata/Table.pm`:
+
+- on a **terminal** with `Term::TablePrint` installed: its interactive viewer, as `/usr/local/bin/csvsql` shows tables
+  (arrow keys, `q` to leave);
+- on a terminal without it: a boxed ASCII table;
+- **piped or redirected**: the plain text the scripts always printed (one line per unit, names in quotes), so `grep`,
+  `awk` and other scripts keep working.
+
+`STRATA_TABLE=plain|box|pager` forces one of them, for example `STRATA_TABLE=box unit-query.pl | less`.
+
 Tests for these scripts are in `../tests` (`tests/run.sh`); see the top-level README.

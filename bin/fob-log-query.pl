@@ -7,7 +7,9 @@ use DBI;
 use DBD::CSV;
 use DBD::Pg;
 use Data::Dumper;
-use FindBin qw($Bin);
+use FindBin qw($Bin $RealBin);
+use lib "$RealBin/lib";
+use Strata::Table qw(print_rows);
 use File::Copy;
 use strict;
 use warnings; no warnings  'experimental';
@@ -81,14 +83,20 @@ sub main(@argv) {
     "carddata");
 
   # Print output
-  print "FOB    UNT  OWNER\n";
+  my @rows;
   for my $fobid (sort keys %$unused) {
     my $ownerid = $$unused{$fobid}{userid};
     my $suite = $$fobs{$ownerid}{firstname};
     my $owner = $$owners{$suite}{owner} || $suite;
     $suite = uc substr($suite,0,3);
-    print "$fobid  $suite  $owner\n";
+    push @rows, [ $fobid, $suite, $owner ];
   }
+  print_rows(
+    header       => [qw(Fob Unit Owner)],
+    rows         => \@rows,
+    plain_header => "FOB    UNT  OWNER",
+    plain_row    => sub { "$_[0][0]  $_[0][1]  $_[0][2]" },
+  );
   
   # Disconnect
   $dbh1->disconnect();
