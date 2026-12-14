@@ -37,3 +37,5 @@ directory, so cron jobs and shells use the repo copy directly.
   `~/OneDrive/!Shared/Strata/docs/tmp` and stop if that folder is missing.
 - The repo is public. Don't commit resident data (spreadsheets, fob logs) or
   credentials.
+
+Tests for these scripts are in `../tests` (`tests/run.sh`); see the top-level README.
