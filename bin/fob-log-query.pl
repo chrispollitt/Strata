@@ -57,7 +57,7 @@ sub main(@argv) {
   ) or die "Cannot connect: $DBI::errstr";
   my $dbh2 = DBI->connect(
     "dbi:Pg:dbname=mesh;host=mesh", mesh_login(), {
-      AutoCommit => 0,
+      AutoCommit => 1,                              # read-only use: nothing to commit or roll back
       RaiseError => 1,
     }
   ) or die "Cannot connect: $DBI::errstr";

@@ -1,4 +1,11 @@
 #!/usr/bin/perl
+#
+# Look up a unit across the strata spreadsheets and the mesh (fob) database.
+# Usage: unit-query.pl [FIELD VALUE]      FIELD: unit buzz owner phone renter rphone enterphone fob key laundry parking
+#   unit, buzz        exact match (unit is case-insensitive)
+#   owner, phone, renter, rphone, enterphone   case-insensitive regular expression
+#   fob, key, laundry, parking                 the whole id, as written
+# With no arguments every unit is listed.
 
 use Modern::Perl '2018';
 use experimental 'signatures';
@@ -6,8 +13,6 @@ use Excel2CSV;
 use DBI;
 use DBD::CSV;
 use DBD::Pg;
-use Data::Dumper;
-use FindBin qw($Bin);
 use File::Copy;
 use strict;
 use warnings; no warnings  'experimental';
@@ -34,6 +39,18 @@ sub trim {
   return $s;
 }
 
+# A text field for the output line: trimmed, in double quotes.
+sub quoted {
+  my $s = trim(shift);
+  $s =~ s/"/'/g;
+  return qq/"$s"/;
+}
+
+# Unit names are the first three characters, upper case (101, BLD, GAR, VIS, a key holder's name...).
+sub norm {
+  return uc substr(trim(shift), 0, 3);
+}
+
 # Phone as NNN-NNN-NNNN (the sheet holds bare 10 digits, some older entries have dashes or parentheses).
 sub fmt_phone {
   my $p = trim(shift);
@@ -44,73 +61,70 @@ sub fmt_phone {
 
 our $Csv_ext   = '.csv';
 our $Xls_ext   = '.xlsx';
-our $Xls_file1  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' . $Xls_ext;
-our $Xls_file2  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Key Log' . $Xls_ext;
-our $Xls_file3  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Laundry Card List by Unit' . $Xls_ext;
-our $Xls_file4  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Parking' . $Xls_ext;
+our $Docs      = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs';
+
+# [csv base name, spreadsheet]
+our @Sources = (
+  [ owners  => "$Docs/Contacts & Roles$Xls_ext" ],
+  [ keys    => "$Docs/Key Log$Xls_ext" ],
+  [ lcards  => "$Docs/Laundry Card List by Unit$Xls_ext" ],
+  [ parking => "$Docs/Parking$Xls_ext" ],
+);
+
+# Convert a spreadsheet to CSV (in the current directory) when there is no CSV yet or the spreadsheet is newer than our copy.
+sub convert_if_stale($csv, $xls_file) {
+  my $copy = $csv . $Xls_ext;
+  return unless (! -f $copy) or (! -f $csv . "1" . $Csv_ext) or ((-M $xls_file) < (-M $copy));
+  print "Converting $csv to CSV\n";
+  copy($xls_file, $copy) or die "Cannot copy '$xls_file' to '$copy': $!\n";
+  eval { excel2csv($csv); 1 } or do {
+    my $err = $@ || 'unknown error';
+    unlink $copy;                                  # so the next run converts again instead of trusting a bad CSV
+    die "Cannot convert $csv to CSV: $err\n";
+  };
+}
+
+# FIELD VALUE from the command line -> a test of one output row (a hash of the unquoted fields), or a usage error.
+sub make_filter($field, $value) {
+  my %exact = map { $_ => 1 } qw(unit buzz);
+  my %regex = map { $_ => 1 } qw(owner phone renter rphone enterphone);
+  my %id    = map { $_ => 1 } qw(fob key laundry parking);
+  my %known = (%exact, %regex, %id);
+  my $valid = join(', ', sort { $a cmp $b } keys %known);
+  if (!defined $field || !exists $known{$field}) {
+    print STDERR "Must use one of: $valid\n";
+    exit 2;
+  }
+  if (!defined $value || !length $value) {
+    print STDERR "Must supply value to match\n";
+    exit 2;
+  }
+  if ($exact{$field}) {
+    my $want = uc $value;
+    return sub ($row) { uc($row->{$field}) eq $want };
+  }
+  if ($regex{$field}) {
+    my $re = eval { qr/$value/i };
+    if (!$re) {
+      (my $why = $@) =~ s/ at \S+ line \d+.*//s;
+      print STDERR "Bad pattern '$value': $why\n";
+      exit 2;
+    }
+    return sub ($row) { $row->{$field} =~ $re };
+  }
+  my $re = qr/\b\Q$value\E\b/;          # ids are literal text (no regex), matched at word boundaries as before
+  return sub ($row) { $row->{$field} =~ $re };
+}
 
 sub main(@argv) {
+  # Check the arguments before anything slow or secret is touched
+  my $filter = defined $argv[1] ? make_filter($argv[1], $argv[2]) : undef;
+
   # csv files
-  my $csv1 = "owners";
-  my $csv2 = "keys";
-  my $csv3 = "lcards";
-  my $csv4 = "parking";
-  my $work = $ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp";
-  chdir($work) or die "Cannot chdir to $work: $!\n";   # never write resident data into the current directory
-  # Mapping of command-line arguments to the corresponding variables
-  our($unit,$buzz,$owner, $phone,$renter,$rphone,$display,$fobl,$keyl,$lcardl,$parkingl,$match);
-  my %fields = (
-    'unit'    => sub { $unit     eq $match },
-    'buzz'    => sub { $buzz     eq $match },
-    'owner'   => sub { $owner    =~ /$match/i },
-    'phone'   => sub { $phone    =~ /$match/i },
-    'renter'  => sub { $renter   =~ /$match/i },
-    'rphone'  => sub { $rphone   =~ /$match/i },
-    'enterphone' => sub { $display =~ /$match/i },
-    'fob'     => sub { $fobl     =~ /\b$match\b/ },
-    'key'     => sub { $keyl     =~ /\b$match\b/ },
-    'laundry' => sub { $lcardl   =~ /\b$match\b/ },
-    'parking' => sub { $parkingl =~ /\b$match\b/ },
-   );
-  # Convert Excel to CSV
-  if(
-    (! -f ($csv1 . $Xls_ext))         or
-    (! -f ($csv1  . "1" . $Csv_ext) ) or    
-    (-M $Xls_file1 < -M $csv1 . $Xls_ext)  
-  ) {
-    print "Converting $csv1 to CSV\n";
-    copy($Xls_file1, $csv1 . $Xls_ext) || die("Cannot copy file '': $!");
-    excel2csv($csv1);
-  }
-  if(
-    (! -f ($csv2 . $Xls_ext))         or
-    (! -f ($csv2  . "1" . $Csv_ext) ) or    
-    (-M $Xls_file2 < -M $csv2 . $Xls_ext)  
-  ) {
-    print "Converting $csv2 to CSV\n";
-    copy($Xls_file2, $csv2 . $Xls_ext) || die("Cannot copy file '': $!");
-    excel2csv($csv2);
-  }
-  if(
-    (! -f ($csv3 . $Xls_ext))         or
-    (! -f ($csv3  . "1" . $Csv_ext) ) or    
-    (-M $Xls_file3 < -M $csv3 . $Xls_ext)  
-  ) {
-    print "Converting $csv3 to CSV\n";
-    copy($Xls_file3, $csv3 . $Xls_ext) || die("Cannot copy file '': $!");
-    excel2csv($csv3);
-  }
-  if(
-    (! -f ($csv4 . $Xls_ext))         or
-    (! -f ($csv4  . "1" . $Csv_ext) ) or    
-    (-M $Xls_file4 < -M $csv4 . $Xls_ext)  
-  ) {
-    print "Converting $csv4 to CSV\n";
-    copy($Xls_file4, $csv4 . $Xls_ext) || die("Cannot copy file '': $!");
-    excel2csv($csv4);
-  }
-  
-  
+  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp") or die "Cannot chdir to the docs/tmp folder: $!\n";   # never write resident data into the current directory
+  convert_if_stale(@$_) for @Sources;
+  my ($csv1, $csv2, $csv3, $csv4) = map { $_->[0] } @Sources;
+
   # Connect to dbs
   my $dbh1 = DBI->connect(
     "dbi:CSV:", undef, undef, {
@@ -121,128 +135,92 @@ sub main(@argv) {
   ) or die "Cannot connect: $DBI::errstr";
   my $dbh2 = DBI->connect(
     "dbi:Pg:dbname=mesh;host=mesh", mesh_login(), {
-      AutoCommit => 0,
+      AutoCommit => 1,                              # read-only use: nothing to commit or roll back
       RaiseError => 1,
     }
   ) or die "Cannot connect: $DBI::errstr";
-  
+
   # Do Queries
-  my $owners = $dbh1->selectall_hashref("
-    select *
-    from ${csv1}1;",
-    "suite");
-  my $keys = $dbh1->selectall_hashref("
-    select *
-    from ${csv2}1;",
-    "key");
-  my $lcards = $dbh1->selectall_hashref("
-    select *
-    from ${csv3}1;",
-    "unit");
-  my $parkings = $dbh1->selectall_hashref("
-    select *
-    from ${csv4}1;",
-    "unit");
+  my $owners = $dbh1->selectall_hashref("select * from ${csv1}1;", "suite");
+  my $keyrows = $dbh1->selectall_hashref("select * from ${csv2}1;", "key");
+  my $lcardrows = $dbh1->selectall_hashref("select * from ${csv3}1;", "unit");
+  my $parkrows = $dbh1->selectall_arrayref("select * from ${csv4}1;", { Slice => {} });   # a unit (BLD) may have several rows
   my $userids   = $dbh2->selectall_hashref("
-    select distinct users.userid,users.firstname,carddata.carddata 
-    from users,carddata 
+    select distinct users.userid,users.firstname,carddata.carddata
+    from users,carddata
     where users.userid = carddata.userid;",
     "userid");
   my $fobids = $dbh2->selectall_hashref("
-    select userid,carddata 
+    select userid,carddata
     from carddata;",
     "carddata");
+
   # FOBS
-  my %fobs;
+  my %fobl;
   for my $fobid (sort {$a <=> $b} keys %$fobids) {
     my $ownerid = $$fobids{$fobid}{userid};
-    my $suite = $$userids{$ownerid}{firstname};
-    my $osuite = $suite;
-    $suite = uc substr($suite,0,3);
-    $$owners{$suite}{owner} = $osuite unless($$owners{$suite}{owner});
-    $fobs{$suite} .= "$fobid,";
+    my $user = $$userids{$ownerid};
+    if (!$user || !length trim($$user{firstname})) {
+      print STDERR "Warning: fob $fobid belongs to user $ownerid, who has no name in the users table\n";
+      next;
+    }
+    my $name  = trim($$user{firstname});
+    my $suite = norm($name);
+    $$owners{$suite}{owner} = $name unless length trim($$owners{$suite}{owner});
+    $fobl{$suite} .= "$fobid,";
   }
   # KEYS
-  my %keys;
-  for my $keyid (sort {$a <=> $b} keys %$keys) {
-		last if(!length($$keys{$keyid}{suite})); # bail if at end of assigned keys
-    my $suite = $$keys{$keyid}{suite};
-		my $osuite = $suite;
-    $suite = uc substr($suite,0,3);
-    $keys{$suite} .= "$keyid,";
-    $$owners{$suite}{owner} = $osuite unless($$owners{$suite}{owner});
+  my %keyl;
+  for my $keyid (sort {$a <=> $b} keys %$keyrows) {
+    my $name = trim($$keyrows{$keyid}{suite});
+    next unless length $name;                      # key not assigned (anywhere in the list, not only at its end)
+    my $suite = norm($name);
+    $keyl{$suite} .= "$keyid,";
+    $$owners{$suite}{owner} = $name unless length trim($$owners{$suite}{owner});
   }
   # Laundry CARDS
-  my %lcards;
-  for my $suite (sort {$a <=> $b} keys %$lcards) {
-    $suite = uc substr($suite,0,3);
-    my $lcard = 
-      ($$lcards{$suite}{card_1} // "") . "," .
-      ($$lcards{$suite}{card_2} // "") . "," .
-      ($$lcards{$suite}{card_3} // "") . "," .
-      ($$lcards{$suite}{card_4} // "");
-    $lcards{$suite} .= "$lcard";
-    $lcards{$suite} =~ s/,+$//g;
+  my %lcardl;
+  for my $unit (sort keys %$lcardrows) {
+    my $row = $$lcardrows{$unit};                  # look up by the unit as written, then use its short name
+    my $cards = join(",", map { trim($$row{$_}) } qw(card_1 card_2 card_3 card_4));
+    $cards =~ s/,+$//;
+    $lcardl{norm($unit)} = $cards;
   }
-  # Parking spots
-  my %parkings;
-  for my $suite (sort {$a cmp $b} keys %$parkings) {
-		my $osuite = $suite;
-    $suite = uc substr($suite,0,3);
-    my $parking = 
-      ($$parkings{$suite}{assignment} // "") . "," .
-      ($$parkings{$suite}{rental}     // "");
-    $parkings{$suite} .= "$parking";
-    $parkings{$suite} =~ s/,+$//g;
-		if($suite eq "BLD") {
-			$$owners{$suite}{owner} = "Building";
-		}
+  # Parking spots (a unit can have several rows: BLD has the building's spots)
+  my %parkl;
+  for my $r (@$parkrows) {
+    my %row = map { lc($_) => $$r{$_} } keys %$r;
+    my $unit = trim($row{unit});
+    next unless length $unit;
+    my $suite = norm($unit);
+    my $spots = join(",", grep { length } map { trim($row{$_}) } qw(assignment rental));
+    $parkl{$suite} = join(",", grep { length } ($parkl{$suite} // "", $spots));
+    $$owners{$suite}{owner} = "Building" if $suite eq "BLD";
   }
+
   # Print output
   print "UNI BUZ OWNER PHONE RENTER RPHONE ENTERPHONE FOBS KEYS LCARDS PARK\n";
-  my %all_suites = map { $_ => 1 } (keys %fobs, keys %keys, keys %lcards, keys %parkings);
-  for my $suite (sort {$a cmp $b} keys %all_suites) {	
-     $unit  = $suite;
-     $owner = ($$owners{$suite}{owner} // "");
-     $buzz  = $$owners{$suite}{buzzer} || "000";
-     $phone = fmt_phone($$owners{$suite}{owner_phone});
-     $rphone= fmt_phone($$owners{$suite}{renter_phone});
-     $renter = qq/"/ . trim($$owners{$suite}{renter}) . qq/"/;
-     $display= qq/"/ . trim($$owners{$suite}{enterphone_display}) . qq/"/;
-     $fobl  = $fobs{$suite}   || "(none)";
-     $keyl  = $keys{$suite}   || "(none)";
-     $lcardl= $lcards{$suite} || "(none)";
-     $parkingl= $parkings{$suite} || "(none)";
-     $owner =~ s/^\s+|\s+$//g;
-     $owner = qq/"$owner"/;
-     $fobl  =~ s/,$//g;
-     $keyl  =~ s/,$//g;
-     $lcardl=~ s/,$//g;
-     $parkingl=~ s/,$//g;
-     if($argv[1]) {
-       if(!$argv[2]) {
-         print STDERR "Must supply value to match\n";
-         last; #exit(1);
-       }
-       $match = $argv[2];
-       # Check if the command-line argument is valid
-       if (exists $fields{$argv[1]}) {
-         # Execute the corresponding condition and print if true
-         if ($fields{$argv[1]}->()) {
-           print join(" ", $unit, $buzz, $owner, $phone, $renter, $rphone, $display, $fobl, $keyl, $lcardl, $parkingl) . "\n";
-         }
-       } else {
-         # Generate the list of valid field names
-         my $valid_fields = join(', ', sort keys %fields);    
-         # Print error message with the valid field names
-         print STDERR "Must use one of: $valid_fields\n";
-         last; # or exit(1);
-       }
-     } else {
-       print join(" ", $unit, $buzz, $owner, $phone, $renter, $rphone, $display, $fobl, $keyl, $lcardl, $parkingl) . "\n";
-     }
+  my %all_suites = map { $_ => 1 } (keys %fobl, keys %keyl, keys %lcardl, keys %parkl);
+  for my $suite (sort {$a cmp $b} keys %all_suites) {
+    my $o = $$owners{$suite} // {};
+    my %row = (
+      unit       => $suite,
+      buzz       => trim($$o{buzzer}) || "000",
+      owner      => trim($$o{owner}),
+      phone      => fmt_phone($$o{owner_phone}),
+      renter     => trim($$o{renter}),
+      rphone     => fmt_phone($$o{renter_phone}),
+      enterphone => trim($$o{enterphone_display}),
+      fob        => ($fobl{$suite}   // "") =~ s/,$//r || "(none)",
+      key        => ($keyl{$suite}   // "") =~ s/,$//r || "(none)",
+      laundry    => ($lcardl{$suite} // "") =~ s/,$//r || "(none)",
+      parking    => ($parkl{$suite}  // "") =~ s/,$//r || "(none)",
+    );
+    next if $filter && !$filter->(\%row);
+    print join(" ", $row{unit}, $row{buzz}, quoted($row{owner}), $row{phone}, quoted($row{renter}), $row{rphone},
+               quoted($row{enterphone}), $row{fob}, $row{key}, $row{laundry}, $row{parking}) . "\n";
   }
-  
+
   # Disconnect
   $dbh1->disconnect();
   $dbh2->disconnect();
@@ -255,15 +233,16 @@ __END__
 
 Suite,Owner,Renter,Enterphone_Display,Buzzer,Owner_Phone,Renter_Phone,Parking_Stall,Owner_Email,Facebook,Year,NOTES
 
-F 'suite'             => 308
-* 'owner'             => 'First Last'
-  'renter'            => ''
-  'enterphone_display' => 'Lastname'
-* 'buzzer'            => 905
-* 'owner_phone'       => '6041234567'   (bare digits; formatted to 604-123-4567 on output)
-  'renter_phone'      => ''
-  'parking_stall'     => 24
-  'owner_email'       => 'firstlast@gmail.com'
-  'facebook'          => 'firstlast'
-  'year'              => 2017
-  'notes'             => ''
+F 'suite'              => 308
+* 'owner'              => 'First Last'
+* 'renter'             => ''
+* 'enterphone_display' => 'Lastname'
+* 'buzzer'             => 905
+* 'owner_phone'        => '6041234567'   (bare digits; formatted to 604-123-4567 on output)
+* 'renter_phone'       => ''
+  'parking_stall'      => 24
+  'owner_email'        => 'firstlast@gmail.com'
+  'facebook'           => 'firstlast'
+  'year'               => 2017
+  'notes'              => ''
+(* = printed by this script)
