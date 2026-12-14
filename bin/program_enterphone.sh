@@ -113,7 +113,17 @@ function update_display {
   "$dir/publish.sh" "$ENTERPHONE_DISPLAY_HOST" || echo "warning: display update failed"
 }
 
-main ${1+"$@"} && update_display
+# Rewrite the printable paper insert (VR180 Enterphone Directory Inset.pdf, next to Contacts & Roles.xlsx), whether or not there is
+# a display. Edit Contacts & Roles.xlsx first. A failure here is reported but does not change this script's exit status.
+function update_inset {
+  local dir
+  dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../enterphone-display"
+  [[ -d $dir/node_modules ]] || { echo "warning: paper insert not updated (run npm install in $dir)"; return 0; }
+  echo "Updating the printable directory insert"
+  (cd "$dir" && node inset.mjs) || echo "warning: insert update failed"
+}
+
+main ${1+"$@"} && { update_inset; update_display; }
 
 # --------------------------------
 

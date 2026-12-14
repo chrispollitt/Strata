@@ -1,18 +1,16 @@
 // Build the enterphone directory from Contacts & Roles.xlsx for an e-ink panel.
 // Usage: node directory.mjs [--xlsx file] [--width 1872] [--height 1404] [--cols 2|3] [--out directory]
 // Writes <out>.json and <out>.png (pure black and white).
-import ExcelJS from "exceljs";
+import { defaultXlsx, loadEntries } from "./entries.mjs";
 import { createCanvas } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 const die = (msg) => { console.error(`directory.mjs: ${msg}`); process.exit(1); };
 
 const { values: o } = parseArgs({
   options: {
-    xlsx: { type: "string", default: join(homedir(), "OneDrive/!Shared/Strata/docs/Contacts & Roles.xlsx") },
+    xlsx: { type: "string", default: defaultXlsx },
     width: { type: "string", default: "1872" },
     height: { type: "string", default: "1404" },
     cols: { type: "string", default: "3" },
@@ -22,49 +20,11 @@ const { values: o } = parseArgs({
 const W = Number(o.width), H = Number(o.height), COLS = Number(o.cols);
 if (![W, H, COLS].every((n) => Number.isInteger(n) && n > 0)) die("--width, --height and --cols must be positive whole numbers");
 
-const wb = new ExcelJS.Workbook();
+let rows;
 try {
-  await wb.xlsx.readFile(o.xlsx);
+  rows = await loadEntries(o.xlsx);
 } catch (e) {
-  die(`cannot read ${o.xlsx}: ${e.message}`);
-}
-const SHEET = "All Units";
-const ws = wb.getWorksheet(SHEET);
-if (!ws) die(`no sheet "${SHEET}" in ${o.xlsx} (sheets: ${wb.worksheets.map((s) => s.name).join(", ")})`);
-
-// A cell's text: plain values, formula results, rich text and hyperlinks all come back as text (never "[object Object]").
-const text = (v) => {
-  if (v == null) return "";
-  if (typeof v !== "object") return String(v);
-  if (v.result !== undefined) return text(v.result);
-  if (Array.isArray(v.richText)) return v.richText.map((t) => t.text).join("");
-  if (v.text !== undefined) return text(v.text);
-  if (v.error) return "";
-  return String(v);
-};
-const head = {};
-ws.getRow(1).eachCell((c, i) => (head[text(c.value).trim()] = i));
-const missing = ["Suite", "Enterphone_Display", "Buzzer"].filter((n) => !head[n]);
-if (missing.length) die(`sheet "${SHEET}" has no column ${missing.join(", ")} (columns found: ${Object.keys(head).join(", ")})`);
-const cell = (row, name) => text(row.getCell(head[name]).value).trim();
-
-// As in the spreadsheet's query: split "Enterphone_Display" on "/", keep Buzzer.
-// Rows are kept by having a Buzzer code (rather than dropping the last 2).
-const rows = [];
-ws.eachRow((row, n) => {
-  if (n === 1) return;
-  const buzz = Number(cell(row, "Buzzer"));
-  if (!Number.isInteger(buzz) || buzz <= 0) return;
-  const parts = cell(row, "Enterphone_Display").split("/").map((s) => s.trim());
-  const [name1 = "", name2 = ""] = parts;
-  const suite = Number(cell(row, "Suite"));
-  if (parts.length > 2) console.warn(`warning: suite ${suite} has ${parts.length} names; only "${name1}" and "${name2}" are shown`);
-  rows.push({ name1, name2, buzz, suite });
-});
-if (!rows.length) die(`no rows with a Buzzer code in sheet "${SHEET}"`);
-rows.sort((a, b) => a.name1.localeCompare(b.name1, "en", { sensitivity: "base" }));
-for (const r of rows) {
-  if (!r.name1 || r.name1 === "?") console.warn(`warning: suite ${r.suite} has no enterphone name`);
+  die(e.message);
 }
 writeFileSync(`${o.out}.json`, JSON.stringify(rows, null, 2));
 
