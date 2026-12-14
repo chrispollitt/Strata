@@ -19,12 +19,13 @@ directory, so cron jobs and shells use the repo copy directly.
 
 - `psql` and a route to the `mesh` server on the 123 network (e.g. host `cpbee`,
   or any machine with `postgresql-client`). The database password is not
-  stored in the repo: the scripts get it from `foo("mesh")` in
-  `~/user_*/Foo_Bar.*` (add it once with `bar mesh <password> mesh` as the
-  user; the stored user name is `mesh`).
+  stored in the repo: the scripts get it from the `auth` vault
+  (`auth get postgres mesh mesh`; the stored user name is `mesh`).
 - Perl with `Modern::Perl`, `DBI`, `DBD::CSV`, `DBD::Pg`, `Net::IMAP::Simple`,
-  `Email::MIME` and the local `Foo_Bar` and `Excel2CSV` modules.
-- Gmail access uses an **app password**, looked up by `Foo_Bar`.
+  `Email::MIME` and the local `Excel2CSV` module.
+- Gmail access uses an **app password**, from the `auth` vault (`auth get imaps gmail.com`).
+- `copy-minutes-to-website.sh` logs in to the web host with `ssh-wwl` (a link to
+  `/usr/local/bin/net-login`), which answers the host's MFA code prompt from the vault.
 - Source documents live in `~/OneDrive/!Shared/Strata/docs`, except the Welcome
   Brochure, which is in `!CP+MH/Strata/Strata Documents/Welcome Brochure`.
 
@@ -32,8 +33,7 @@ directory, so cron jobs and shells use the repo copy directly.
 
 - `*.log`, `*.out` and `tmp/` are git-ignored. Scripts started from cron write
   their logs next to themselves.
-- `fob-log-query.pl` and `unit-query.pl` change into `$Bin/../tmp` and
-  `$Bin/../docs/tmp`, relative to where the script lives. Check those paths
-  still point where you expect now that the scripts are in `bin/`.
+- `fob-log-query.pl` and `unit-query.pl` convert the spreadsheets to CSV in
+  `~/OneDrive/!Shared/Strata/docs/tmp` and stop if that folder is missing.
 - The repo is public. Don't commit resident data (spreadsheets, fob logs) or
   credentials.

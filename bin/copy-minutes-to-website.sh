@@ -29,8 +29,9 @@ iso8601_regex="^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 cd "$(dirname "${BASH_SOURCE[0]}")"
 if [[ -z $1 ]]; then
   ./check_email.pl
-  code=$(auth totp whatwelove.org whatwelo | tail -1 | tr -d '[:space:]')
-  echo "$code" | ssh "$host2u" id
+  # The web host wants MFA.  ssh-wwl (net-login) logs in and answers the code prompt from the vault, which lets the scp calls
+  # below through.  -o BatchMode=no because ~/.ssh/config has BatchMode yes for this host and that would stop it answering.
+  ssh-wwl -o BatchMode=no id
 fi
 
 # process files
