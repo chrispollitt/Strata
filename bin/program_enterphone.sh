@@ -117,7 +117,7 @@ main ${1+"$@"} && update_display
 # 101 = 555
 # 314 = 965
 
-# adb -s 9AGAY1DN5T shell 
-# am start-activity -W -a android.intent.action.CALL -d tel:'6046940195,**61053934%23,*117657789982932%23,%23%23'
+# adb -s <serial> shell
+# am start-activity -W -a android.intent.action.CALL -d tel:'<phone>,**<pin>%23,*11<buzz><tel>%23,%23%23'
 
 # adb shell pm query-activities -a android.intent.action.CALL -d tel:123 | grep name=

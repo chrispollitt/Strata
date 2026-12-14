@@ -33,7 +33,8 @@ our $Xls_file  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' .
 
 sub main(@argv) {
   my $csv = "owners";
-  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp");
+  my $work = $ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp";
+  chdir($work) or die "Cannot chdir to $work: $!\n";   # never write resident data into the current directory
   # Convert Excel to CSV
   if(
     (! -f ($csv . $Xls_ext))         or

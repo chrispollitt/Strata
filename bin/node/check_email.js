@@ -101,7 +101,7 @@ sub sendmsg($to, $subject, $body) {
 }
 
 sub main() {
-  my $to      = 't0ph3r1967@aim.com';
+  my $to      = 'someone@example.com';
   my $subject = 'Hello!';
   my $body    = <<"_EOF_";
 Hello there,
@@ -132,33 +132,9 @@ Outgoing Port for TLS/STARTTLS  : 587
 Outgoing Requires SSL           : Yes
 Outgoing Requires TLS           : Yes (if available)
 Outgoing Requires Authentication: Yes
-Full Name                       : Chris Pollitt
-Account Name                    : chris.pollitt@gmail.com
+Full Name                       : (your name)
+Account Name                    : (your gmail address)
 Password                        : (secret)
-
------------------
-
-From         Chris Pollitt <chris.pollitt@gmail.com>
-To           Michelle Houle <michelle.houle@gmail.com>
-CC           .
-Bcc          .
-Date         Mon, 20 Sep 2021 08:30:28 -0700
-Message-ID   <CACNjb9C=x+4L_zQ0zoMzf683B7QhBDqGorA12W3U5-e23rE1+A@mail.gmail.com>
-Subject      Hello
-
------------------
-
-Return-Path: <chris.pollitt@gmail.com>
-Received: from localhost.localdomain (node-1w7jr9qucxmbekjovqwql5nh6.ipv6.telus.net. [2001:569:7d25:f100:2c1d:331a:b9b6:631a])
-        by smtp.gmail.com with ESMTPSA id h6sm526651pji.6.2021.09.27.17.32.37
-        for <t0ph3r1967@aim.com>
-        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
-        Mon, 27 Sep 2021 17:32:37 -0700 (PDT)
-Message-ID: <615262a5.1c69fb81.5ca2c.2ab8@mx.google.com>
-Date: Mon, 27 Sep 2021 17:32:37 -0700 (PDT)
-From: chris.pollitt@gmail.com
-To: t0ph3r1967@aim.com
-Subject: hello
 
 -------------
 

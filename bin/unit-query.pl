@@ -55,7 +55,8 @@ sub main(@argv) {
   my $csv2 = "keys";
   my $csv3 = "lcards";
   my $csv4 = "parking";
-  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp");
+  my $work = $ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp";
+  chdir($work) or die "Cannot chdir to $work: $!\n";   # never write resident data into the current directory
   # Mapping of command-line arguments to the corresponding variables
   our($unit,$buzz,$owner, $phone,$renter,$rphone,$display,$fobl,$keyl,$lcardl,$parkingl,$match);
   my %fields = (
