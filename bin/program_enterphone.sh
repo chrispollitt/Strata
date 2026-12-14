@@ -105,25 +105,19 @@ function main {
 # Rebuild the e-ink directory and send it to the Pi (opt in by setting
 # ENTERPHONE_DISPLAY_HOST, e.g. pi@enterphone). Edit Contacts & Roles.xlsx first.
 # A failure here is reported but does not change this script's exit status.
-function update_display {
-  [[ -n $ENTERPHONE_DISPLAY_HOST ]] || return 0
+# After a successful run, refresh both outputs through enterphone-directory.sh: the printable insert PDF (always) and the e-ink
+# panel (only when ENTERPHONE_DISPLAY_HOST is set). A failure here is reported but does not change this script's exit status.
+function update_directory {
   local dir
-  dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../enterphone-display"
-  echo "Updating the enterphone display on $ENTERPHONE_DISPLAY_HOST"
-  "$dir/publish.sh" "$ENTERPHONE_DISPLAY_HOST" || echo "warning: display update failed"
-}
-
-# Rewrite the printable paper insert (VR180 Enterphone Directory Inset.pdf, next to Contacts & Roles.xlsx), whether or not there is
-# a display. Edit Contacts & Roles.xlsx first. A failure here is reported but does not change this script's exit status.
-function update_inset {
-  local dir
-  dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../enterphone-display"
-  [[ -d $dir/node_modules ]] || { echo "warning: paper insert not updated (run npm install in $dir)"; return 0; }
+  dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
   echo "Updating the printable directory insert"
-  (cd "$dir" && node inset.mjs) || echo "warning: insert update failed"
+  "$dir/enterphone-directory.sh" print || echo "warning: insert update failed"
+  [[ -n $ENTERPHONE_DISPLAY_HOST ]] || return 0
+  echo "Updating the enterphone display on $ENTERPHONE_DISPLAY_HOST"
+  "$dir/enterphone-directory.sh" panel "$ENTERPHONE_DISPLAY_HOST" || echo "warning: display update failed"
 }
 
-main ${1+"$@"} && { update_inset; update_display; }
+main ${1+"$@"} && update_directory
 
 # --------------------------------
 
