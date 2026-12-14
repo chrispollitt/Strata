@@ -111,7 +111,7 @@ function update_directory {
   local dir
   dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
   echo "Updating the printable directory insert"
-  "$dir/enterphone-directory.sh" print || echo "warning: insert update failed"
+  "$dir/enterphone-directory.sh" print --no-open || echo "warning: insert update failed"
   [[ -n $ENTERPHONE_DISPLAY_HOST ]] || return 0
   echo "Updating the enterphone display on $ENTERPHONE_DISPLAY_HOST"
   "$dir/enterphone-directory.sh" panel "$ENTERPHONE_DISPLAY_HOST" || echo "warning: display update failed"
