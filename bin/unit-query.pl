@@ -14,6 +14,9 @@ use DBI;
 use DBD::CSV;
 use DBD::Pg;
 use File::Copy;
+use FindBin qw($RealBin);
+use lib "$RealBin/lib";
+use Strata::Table qw(print_rows);
 use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
@@ -199,7 +202,7 @@ sub main(@argv) {
   }
 
   # Print output
-  print "UNI BUZ OWNER PHONE RENTER RPHONE ENTERPHONE FOBS KEYS LCARDS PARK\n";
+  my @rows;
   my %all_suites = map { $_ => 1 } (keys %fobl, keys %keyl, keys %lcardl, keys %parkl);
   for my $suite (sort {$a cmp $b} keys %all_suites) {
     my $o = $$owners{$suite} // {};
@@ -217,9 +220,19 @@ sub main(@argv) {
       parking    => ($parkl{$suite}  // "") =~ s/,$//r || "(none)",
     );
     next if $filter && !$filter->(\%row);
-    print join(" ", $row{unit}, $row{buzz}, quoted($row{owner}), $row{phone}, quoted($row{renter}), $row{rphone},
-               quoted($row{enterphone}), $row{fob}, $row{key}, $row{laundry}, $row{parking}) . "\n";
+    push @rows, [ @row{qw(unit buzz owner phone renter rphone enterphone fob key laundry parking)} ];
   }
+
+  # On a terminal: a table (see Strata::Table); piped: the plain text, with the names in quotes so they stay one field.
+  print_rows(
+    header       => [qw(Unit Buzz Owner Phone Renter RPhone Enterphone Fobs Keys LCards Parking)],
+    rows         => \@rows,
+    plain_header => "UNI BUZ OWNER PHONE RENTER RPHONE ENTERPHONE FOBS KEYS LCARDS PARK",
+    plain_row    => sub {
+      my @c = @{ $_[0] };
+      join(" ", $c[0], $c[1], quoted($c[2]), $c[3], quoted($c[4]), $c[5], quoted($c[6]), @c[7 .. 10]);
+    },
+  );
 
   # Disconnect
   $dbh1->disconnect();
