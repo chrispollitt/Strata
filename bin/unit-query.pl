@@ -27,6 +27,21 @@ sub mesh_login {
   die "mesh_login: auth has no postgres record for mesh (is auth installed here?)\n";
 }
 
+# Trim a spreadsheet cell; blank cells come through as " ".
+sub trim {
+  my $s = shift // "";
+  $s =~ s/^\s+|\s+$//g;
+  return $s;
+}
+
+# Phone as NNN-NNN-NNNN (the sheet holds bare 10 digits, some older entries have dashes or parentheses).
+sub fmt_phone {
+  my $p = trim(shift);
+  $p =~ s/\(//g; $p =~ s/\) ?/-/g;
+  $p =~ s/^(\d{3})(\d{3})(\d{4})$/$1-$2-$3/;
+  return $p || "000-000-0000";
+}
+
 our $Csv_ext   = '.csv';
 our $Xls_ext   = '.xlsx';
 our $Xls_file1  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' . $Xls_ext;
@@ -42,12 +57,15 @@ sub main(@argv) {
   my $csv4 = "parking";
   chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp");
   # Mapping of command-line arguments to the corresponding variables
-  our($unit,$buzz,$owner, $phone,$fobl,$keyl,$lcardl,$parkingl,$match);
+  our($unit,$buzz,$owner, $phone,$renter,$rphone,$display,$fobl,$keyl,$lcardl,$parkingl,$match);
   my %fields = (
     'unit'    => sub { $unit     eq $match },
     'buzz'    => sub { $buzz     eq $match },
     'owner'   => sub { $owner    =~ /$match/i },
     'phone'   => sub { $phone    =~ /$match/i },
+    'renter'  => sub { $renter   =~ /$match/i },
+    'rphone'  => sub { $rphone   =~ /$match/i },
+    'enterphone' => sub { $display =~ /$match/i },
     'fob'     => sub { $fobl     =~ /\b$match\b/ },
     'key'     => sub { $keyl     =~ /\b$match\b/ },
     'laundry' => sub { $lcardl   =~ /\b$match\b/ },
@@ -180,17 +198,16 @@ sub main(@argv) {
 		}
   }
   # Print output
-  print "UNI BUZ OWNER PHONE FOBS KEYS LCARDS PARK\n";
+  print "UNI BUZ OWNER PHONE RENTER RPHONE ENTERPHONE FOBS KEYS LCARDS PARK\n";
   my %all_suites = map { $_ => 1 } (keys %fobs, keys %keys, keys %lcards, keys %parkings);
   for my $suite (sort {$a cmp $b} keys %all_suites) {	
      $unit  = $suite;
      $owner = ($$owners{$suite}{owner} // "");
      $buzz  = $$owners{$suite}{buzzer} || "000";
-     $phone = $$owners{$suite}{owner_phone} // "";
-     $phone =~ s/^\s+|\s+$//g;
-     $phone =~ s/\(//g; $phone =~ s/\) ?/-/g;
-     $phone =~ s/^(\d{3})(\d{3})(\d{4})$/$1-$2-$3/;   # the sheet now holds bare 10 digits
-     $phone ||= "000-000-0000";
+     $phone = fmt_phone($$owners{$suite}{owner_phone});
+     $rphone= fmt_phone($$owners{$suite}{renter_phone});
+     $renter = qq/"/ . trim($$owners{$suite}{renter}) . qq/"/;
+     $display= qq/"/ . trim($$owners{$suite}{enterphone_display}) . qq/"/;
      $fobl  = $fobs{$suite}   || "(none)";
      $keyl  = $keys{$suite}   || "(none)";
      $lcardl= $lcards{$suite} || "(none)";
@@ -211,7 +228,7 @@ sub main(@argv) {
        if (exists $fields{$argv[1]}) {
          # Execute the corresponding condition and print if true
          if ($fields{$argv[1]}->()) {
-           print join(" ", $unit, $buzz, $owner, $phone, $fobl, $keyl, $lcardl, $parkingl) . "\n";
+           print join(" ", $unit, $buzz, $owner, $phone, $renter, $rphone, $display, $fobl, $keyl, $lcardl, $parkingl) . "\n";
          }
        } else {
          # Generate the list of valid field names
@@ -221,7 +238,7 @@ sub main(@argv) {
          last; # or exit(1);
        }
      } else {
-       print join(" ", $unit, $buzz, $owner, $phone, $fobl, $keyl, $lcardl, $parkingl) . "\n";
+       print join(" ", $unit, $buzz, $owner, $phone, $renter, $rphone, $display, $fobl, $keyl, $lcardl, $parkingl) . "\n";
      }
   }
   
