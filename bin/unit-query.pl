@@ -17,7 +17,7 @@ use File::Copy;
 use FindBin qw($RealBin);
 use lib "$RealBin/lib";
 use Strata::Table qw(print_rows);
-use Strata::Data qw(key_holder_warning);
+use Strata::Data qw(key_holder_warning is_inactive);
 use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
@@ -178,6 +178,7 @@ sub main(@argv) {
   my %suites = map { $_ => 1 } grep { /^\d/ } keys %$owners;   # the suites of the building, before keys add any holders
   my @warnings;                                    # shown after the table, so a table viewer cannot hide them
   for my $keyid (sort {$a <=> $b} keys %$keyrows) {
+    next if is_inactive($$keyrows{$keyid}{active});   # the Key Log's Active column: n = retired key, left out
     my $name = trim($$keyrows{$keyid}{suite});
     next unless length $name;                      # key not assigned (anywhere in the list, not only at its end)
     my $problem = key_holder_warning($keyid, $name, \%suites);
@@ -265,3 +266,5 @@ F 'suite'              => 308
   'year'               => 2017
   'notes'              => ''
 (* = printed by this script)
+
+Key Log.xlsx, Sheet1:  Key, Suite (a suite or a holder such as Garbage), Date, Notes, Active (n = retired key: left out)

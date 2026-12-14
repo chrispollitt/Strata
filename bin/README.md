@@ -40,6 +40,9 @@ directory, so cron jobs and shells use the repo copy directly.
 
 ## Data warnings
 
+`unit-query.pl` leaves out the keys marked `n` in the Key Log's **Active** column (retired keys): they are not listed with
+their unit, a holder that only retired keys point at gets no row, and they draw no warning. Blank means active.
+
 `unit-query.pl` checks the Key Log's Suite column and prints warnings on stderr, after the table, for a key held by something
 that starts with a digit but is not a suite of the building (for example the key number typed in the Suite column, `198`)
 or has a stray character (`202?`). Names such as `Garbage` or `Elevator` are fine. The output itself is unchanged; fix the

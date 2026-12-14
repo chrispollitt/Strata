@@ -3,7 +3,7 @@ package Strata::Data;
 use strict;
 use warnings;
 use Exporter 'import';
-our @EXPORT_OK = qw(key_holder_warning);
+our @EXPORT_OK = qw(key_holder_warning is_inactive);
 
 # The Key Log's Suite column holds a suite number or the name of whoever has the key (Garbage, Elevator, Telus ...).
 # Text that starts with a digit is meant to be a suite: if it is not exactly one, a warning says what to tidy.
@@ -19,6 +19,13 @@ sub key_holder_warning {
   return "key $key is assigned to '$holder', which is read as suite $three: tidy the Key Log"
     if $suites->{$three};                                     # 202? and the like
   return "key $key is assigned to '$holder', which is not a suite of this building: fix the Suite cell in the Key Log";
+}
+
+# The Active column of the Key Log: a row marked n (or no) is retired and left out; blank, a stray space or anything else is active.
+sub is_inactive {
+  my $v = shift;
+  return 0 unless defined $v;
+  return $v =~ /^\s*(?:n|no)\s*$/i ? 1 : 0;
 }
 
 1;
