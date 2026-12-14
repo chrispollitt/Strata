@@ -7,13 +7,12 @@ directory, so cron jobs and shells use the repo copy directly.
 |---|---|
 | `add_fob.sh <unit> <fob>` | Adds a fob to a unit in the MESH admin site by running the Playwright `addfob` test from the `WebAutomation` repo. The first argument is the **unit**, not the buzz code. |
 | `program_enterphone.sh <buzz> <tel>` | Programs an enterphone entry by dialling the buzzer from an Android phone over `adb`. `<buzz>` is the buzz code (555-965), `<tel>` is the 10-digit local number. If `ENTERPHONE_DISPLAY_HOST` is set (e.g. `pi@enterphone`) and the enterphone ended the call itself (not a timeout or keypress), it then rebuilds the e-ink directory and sends it to the Pi (see `enterphone-display/`); a failure there only prints a warning. |
-| `check_garbage.sh` | Lists the days the "Garbage" fob was used, by querying the `mesh` Postgres database with `psql`. Writes `check_garbage.out`. |
+| `check_garbage.sh` | Lists the days the "Garbage" fob was used (by year and month), by querying the `mesh` Postgres database with `psql`. Writes `check_garbage.out` next to the script, only when the query worked. |
 | `fob-log-query.pl` | Joins owners from `Contacts & Roles.xlsx` with fobs in the `mesh` database. |
 | `unit-query.pl [FIELD VALUE]` | Looks up a unit, buzz code, owner, owner phone, renter, renter phone, enterphone name, fob, key, laundry card or parking stall across the strata spreadsheets and the `mesh` database. |
 | `check_email.pl [--all-pdfs]` | Lists the inbox of the strata Gmail account over IMAP and saves the minutes PDFs (`VR0180-*inutes.pdf`; `--all-pdfs` = every PDF) to `~/Downloads`, skipping ones it already has. |
 | `copy-minutes-to-website.sh` | Fetches the meeting minutes from email and copies them to the website over ssh/scp. |
 | `update-welcome-pdf.sh` | Copies the Welcome Brochure PDF to the website with `scp`. |
-| `node/` | Node ports of `check_email` and `fob-log-query` (work in progress). |
 
 ## Requirements
 
