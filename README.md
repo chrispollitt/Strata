@@ -15,6 +15,7 @@ never be: this repository is public. See [Privacy](#privacy).
 | [`enterphone-display/`](enterphone-display/) | Node scripts that turn the enterphone names into a **printable PDF insert** and a **picture for the e-ink panel**, plus the Raspberry Pi side that draws the panel. See [`enterphone-display/README.md`](enterphone-display/README.md). |
 | [`webautomation/`](webautomation/) | The Playwright test that adds a fob in the MESH admin site (called by `bin/add_fob.sh`). See [`webautomation/README.md`](webautomation/README.md). |
 | [`tests/`](tests/) | Tests for the above; see [Tests](#tests). |
+| [`setup.sh`](setup.sh) | Installs or checks the prerequisites; see [Setup](#setup). |
 
 ## Where the data lives
 
@@ -45,12 +46,25 @@ bin/enterphone-directory.sh print        # the printable insert (PDF), opened fo
 bin/enterphone-directory.sh panel        # the e-ink image: shown to you first, sent to the panel only if you say yes
 ```
 
+## Setup
+
+```sh
+./setup.sh           # install what can be installed, then list what is still missing
+./setup.sh --check   # only report (exit status 1 if something the scripts need is missing)
+```
+
+It checks the tools the scripts call, runs `npm install` in `enterphone-display/` and `webautomation/` (and downloads
+Playwright's Chromium for `add_fob.sh`), and installs missing CPAN modules with `cpanm`. It can only *report* what is
+yours and not on CPAN: `auth`, `ssh-wwl`, `Excel2CSV` and `CygPath` (in `~/user_perl`, which must be on `PERL5LIB`), and
+`Win32::OLE` with Excel. It never touches the vault, the phone, the web host or the database, and is safe to re-run.
+
 ## Requirements
 
-Not everything is needed for everything.
+Not everything is needed for everything; `setup.sh` checks all of this.
 
 - **`node`** (and `npm install` once in `enterphone-display/` and in `webautomation/`) for the directory and the fob test.
-- **Perl** with the modules the `bin/*.pl` scripts `use` (they query the CSV conversions and the fob database).
+- **Perl** with the modules the `bin/*.pl` scripts `use` (they query the CSV conversions and the fob database), your own
+  `Excel2CSV` in `~/user_perl`, and Excel on Windows (`Excel2CSV` drives it to read the workbook).
 - **`auth`**, the password vault tool, and **`ssh-wwl`** for the web host.
 - **`adb`** and an Android phone for `program_enterphone.sh`.
 - **Cygwin or Git Bash** on Windows; the scripts also work under plain Linux.
