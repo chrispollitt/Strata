@@ -22,4 +22,10 @@ assert_contains "... and says what to do" "fix the Suite cell in the Key Log" "$
 assert_contains "a suite with a stray character is read as the suite" "key 5 is assigned to '202?', which is read as suite 202" "$(check 5 '202?')"
 assert_contains "a four-digit number" "not a suite" "$(check 9 1234)"
 assert_contains "a suite of another floor that does not exist" "not a suite" "$(check 9 415)"
+
+echo "Active column"
+inactive() { perl -I"$repo/bin/lib" -MStrata::Data=is_inactive -e 'print is_inactive($ARGV[0]) ? "retired" : "active"' -- "$@"; }
+for v in n N " n " no NO; do assert_eq "[$v] retires the key" retired "$(inactive "$v")"; done
+for v in "" " " y Y yes x nn none; do assert_eq "[$v] keeps the key" active "$(inactive "$v")"; done
+assert_eq "no Active cell at all keeps the key" active "$(perl -I"$repo/bin/lib" -MStrata::Data=is_inactive -e 'print is_inactive(undef) ? "retired" : "active"')"
 finish
