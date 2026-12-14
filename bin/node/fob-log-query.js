@@ -31,11 +31,11 @@ binmode(STDOUT, ":utf8");
 
 our $Csv_ext   = '.csv';
 our $Xls_ext   = '.xlsx';
-our $Xls_file  = $ENV{HOME} . '/Dropbox/Shared/Home/!Contacts & Roles' . $Xls_ext;
+our $Xls_file  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' . $Xls_ext;
 
 sub main(@argv) {
   my $csv = "owners";
-  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/tmp");
+  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp");
   # Convert Excel to CSV
   if(
     (! -f ($csv . $Xls_ext))         or
@@ -102,7 +102,7 @@ __END__
 
 -----------------------------------------------------
 
-cd ~/Dropbox/Shared/Home/Strata\ Documents/bin
+cd ~/OneDrive/!Shared/Strata/bin
 
 ./fob-log-query.pl | (read h; echo "$h"; sort +1)
 echo "select logtime,cardnumber,result from logs where firstname = 'Garbage' order by logtime;"|meshdb|perl -lpe 's,\d:\d{2}\.\d+,0,;s,\s+, ,g'|sort|uniq
