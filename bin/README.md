@@ -58,7 +58,9 @@ cell in `Key Log.xlsx`. The check is `bin/lib/Strata/Data.pm`.
   - If the terminal is too narrow even with everything wrapped, the script says so on stderr and exits with status 1:
     `unit-query.pl: the terminal is 80 columns wide but this table needs at least 104 (widen the terminal, or use STRATA_TABLE=plain)`.
   - The table goes through a **pager** (`less -FRX`: a table that fits the screen is just printed and stays on screen; a longer
-    one is paged, `q` to leave). The pager is `STRATA_PAGER`, else `PAGER`, else `less`; `STRATA_PAGER=off` switches it off.
+    one is paged, `q` to leave). The field-name rows stay at the top of the screen while you scroll (`less --header`, needs
+    less 630 or newer; with an older less, or a pager that is not plain `less`, they scroll away). The pager is `STRATA_PAGER`,
+    else `PAGER`, else `less`; `STRATA_PAGER=off` switches it off.
 - **piped or redirected**: the plain text the scripts always printed (one line per unit, names in quotes), so `grep`,
   `awk` and other scripts keep working. No wrapping, no pager (unless `$COLUMNS` is exported and `STRATA_TABLE=box` forces a box).
 

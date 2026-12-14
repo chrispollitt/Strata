@@ -7,16 +7,18 @@ PROG = r'''use utf8; binmode(STDOUT, ":utf8"); use Strata::Table qw(print_rows);
 print_rows(header => ["Unit","Owner","Fobs","Notes"],
   rows => [["101","Dwayne Finlayson","64,65,66,132,133,134,135","a rather long note about this unit that needs wrapping"],["102","Cote, Eric","(none)","short"]]);'''
 
-def run(cols, env_extra):
+def run(cols, env_extra, prog=None, rows=24, keys=()):
     pid, fd = pty.fork()
     if pid == 0:
         env = {k: v for k, v in os.environ.items() if k not in ("COLUMNS", "STRATA_TABLE", "STRATA_PAGER", "PAGER", "LESS")}
         env.update(env_extra)
-        os.execvpe("perl", ["perl", "-I" + LIB, "-e", PROG], env)
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, cols, 0, 0))
-    buf = b""; t0 = time.time()
+        os.execvpe("perl", ["perl", "-I" + LIB, "-e", prog or PROG], env)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    buf = b""; t0 = time.time(); sent = 0
     while time.time() - t0 < 15:
         r, _, _ = select.select([fd], [], [], 0.5)
+        if not r and sent < len(keys):
+            os.write(fd, keys[sent].encode()); sent += 1; continue
         if r:
             try: d = os.read(fd, 4096)
             except OSError: break
@@ -55,5 +57,14 @@ res.append(("COLUMNS=50 beats a 200-column terminal", rc == 0 and 0 < widest(pag
 # 5. the real less: a short table appears on screen (-F) and the program ends by itself
 text, rc = run(80, {})
 res.append(("real less, short table: shown, ends without waiting for a key", rc == 0 and "Finlayson" in text, f"rc={rc} shown={'Finlayson' in text}"))
+
+# 6./7. a table taller than the screen: the field names are repainted when scrolling (less --header), and without the lock they are not
+TALL = r'''use Strata::Table qw(print_rows);
+print_rows(header => ["Unit","Owner"], rows => [ map { [ sprintf("%03d", $_), "Name$_" ] } 1..60 ]);'''
+text, rc = run(60, {}, prog=TALL, rows=12, keys=(" ", " ", "q"))
+locked = text.count("Unit")
+text, rc2 = run(60, {"STRATA_PAGER": "env less -FRX"}, prog=TALL, rows=12, keys=(" ", " ", "q"))
+unlocked = text.count("Unit")
+res.append(("scrolling a tall table: the field names stay on screen (less --header)", rc == 0 and rc2 == 0 and unlocked == 1 and locked > 1, f"rc={rc},{rc2} header seen {locked}x locked vs {unlocked}x without the lock"))
 for name, ok, info in res: print(("PASS " if ok else "FAIL ") + name + "   [" + info + "]")
 sys.exit(0 if all(o for _, o, _ in res) else 1)

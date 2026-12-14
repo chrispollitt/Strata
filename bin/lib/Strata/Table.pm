@@ -6,8 +6,8 @@ package Strata::Table;
 #   * not on a terminal (a pipe or a file): the plain text the script has always printed, so grep and friends keep working
 # STRATA_TABLE=plain|box|pager|auto overrides the choice (auto is the default). 'pager' is Term::TablePrint's interactive
 # viewer (as /usr/local/bin/csvsql shows tables), which needs that module and has its own paging.
-# The pager is STRATA_PAGER, else PAGER, else less (with -FRX: a table that fits the screen is just printed). Set
-# STRATA_PAGER=off to switch paging off.
+# The pager is STRATA_PAGER, else PAGER, else less (with -FRX: a table that fits the screen is just printed, and with --header
+# the field names stay at the top while the rows scroll). Set STRATA_PAGER=off to switch paging off.
 use strict;
 use warnings;
 use Exporter 'import';
@@ -124,11 +124,32 @@ sub _have_cmd {
   return 0;
 }
 
-# Print $text through the pager (a short text just appears, as less -F does), or straight out if there is no pager.
-sub page_text {
+# The number of lines of the header block of a boxed table: the top rule, the field names (more than one line if they wrap)
+# and the rule under them.
+sub _header_lines {
   my $text = shift;
+  my ($n, $rules) = (0, 0);
+  for my $line (split /\n/, $text) { $n++; last if $line =~ /^\+/ && ++$rules == 2 }
+  return $n;
+}
+
+# less 630 and newer can keep the first N lines on screen while scrolling (--header=N).
+sub _less_can_lock_header {
+  my $cmd = shift;
+  my ($first) = $cmd =~ /^\s*(\S+)/ or return 0;
+  my $v = `$first --version 2>/dev/null`;
+  return (defined $v && $v =~ /^less (\d+)/ && $1 >= 630) ? 1 : 0;
+}
+
+# Print $text through the pager (a short text just appears, as less -F does), or straight out if there is no pager.
+# $header_lines: how many lines at the top stay on screen while scrolling (only when the pager is plain less, 630 or newer).
+sub page_text {
+  my ($text, $header_lines) = @_;
   my $pager = $ENV{STRATA_PAGER} // $ENV{PAGER} // 'less';
   if ($pager =~ /^\s*(?:|off|none|cat)\s*$/i || !_have_cmd($pager)) { print $text; return }
+  if ($header_lines && $pager =~ m{^\s*(?:\S*/)?less(?:\.exe)?(?:\s[^|;&<>]*)?$} && _less_can_lock_header($pager)) {
+    $pager .= " --header=$header_lines";                            # the field names stay put while the rows scroll
+  }
   local $ENV{LESS} = '-FRX' unless defined $ENV{LESS};              # quit if it fits the screen, keep what is shown on exit
   local $SIG{PIPE} = 'IGNORE';                                      # the reader quit early (q in less): not an error
   open(my $fh, '|-', $pager) or do { print $text; return };
@@ -159,7 +180,7 @@ sub print_rows {
       print STDERR "$prog: $why (widen the terminal, or use STRATA_TABLE=plain)\n";
       exit 1;
     }
-    $tty ? page_text($text) : print $text;
+    $tty ? page_text($text, _header_lines($text)) : print $text;
   } else {
     Term::TablePrint::print_table([ $header, map { [ map { _cell($_) } @$_ ] } @$rows ]);
   }
