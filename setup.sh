@@ -12,7 +12,7 @@
 #   2. npm install in enterphone-display/ and webautomation/, then `npx playwright install chromium` (for add_fob.sh)
 #   3. checks the Perl modules and installs the missing CPAN ones with cpanm (a list is printed if cpanm is missing):
 #      Modern::Perl experimental DBI DBD::CSV DBD::Pg Net::IMAP::Simple Email::MIME File::Slurp Text::CSV
-#      and, optional, Term::TablePrint (the table viewer that csvsql uses; the query scripts fall back to a box without it)
+#      and, optional, Term::TablePrint (only for STRATA_TABLE=pager, the interactive viewer that csvsql uses)
 #   4. checks your own modules in ~/user_perl (Excel2CSV, CygPath) and Win32::OLE, which Excel2CSV uses to drive Excel:
 #      those are not on CPAN, so they can only be reported.
 # It never touches the vault, the phone, the web host or the database. Safe to run again.
@@ -105,7 +105,7 @@ if (( do_perl )) && have perl; then
     else fail "$m" "$m: install it with  cpanm $m"; fi
   done
   for m in "${want[@]}"; do
-    if has_mod "$m"; then ok "$m (optional)"; else note "$m is not installed (optional: without it the query scripts show a plain box table)"; fi
+    if has_mod "$m"; then ok "$m (optional)"; else note "$m is not installed (optional: only for STRATA_TABLE=pager, the interactive table viewer)"; fi
   done
 
   # yours: not on CPAN
