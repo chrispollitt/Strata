@@ -33,7 +33,7 @@ our $Xls_file  = $ENV{HOME} . '/OneDrive/!Shared/Strata/docs/Contacts & Roles' .
 
 sub main(@argv) {
   my $csv = "owners";
-  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/tmp");
+  chdir($ENV{HOME} . "/OneDrive/!Shared/Strata/docs/tmp");
   # Convert Excel to CSV
   if(
     (! -f ($csv . $Xls_ext))         or
