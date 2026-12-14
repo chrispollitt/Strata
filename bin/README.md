@@ -38,6 +38,13 @@ directory, so cron jobs and shells use the repo copy directly.
 - The repo is public. Don't commit resident data (spreadsheets, fob logs) or
   credentials.
 
+## Data warnings
+
+`unit-query.pl` checks the Key Log's Suite column and prints warnings on stderr, after the table, for a key held by something
+that starts with a digit but is not a suite of the building (for example the key number typed in the Suite column, `198`)
+or has a stray character (`202?`). Names such as `Garbage` or `Elevator` are fine. The output itself is unchanged; fix the
+cell in `Key Log.xlsx`. The check is `bin/lib/Strata/Data.pm`.
+
 ## Table output
 
 `fob-log-query.pl` and `unit-query.pl` print through `lib/Strata/Table.pm`:

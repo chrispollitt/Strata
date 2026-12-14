@@ -17,6 +17,7 @@ use File::Copy;
 use FindBin qw($RealBin);
 use lib "$RealBin/lib";
 use Strata::Table qw(print_rows);
+use Strata::Data qw(key_holder_warning);
 use strict;
 use warnings; no warnings  'experimental';
 binmode(STDOUT, ":utf8");
@@ -174,9 +175,13 @@ sub main(@argv) {
   }
   # KEYS
   my %keyl;
+  my %suites = map { $_ => 1 } grep { /^\d/ } keys %$owners;   # the suites of the building, before keys add any holders
+  my @warnings;                                    # shown after the table, so a table viewer cannot hide them
   for my $keyid (sort {$a <=> $b} keys %$keyrows) {
     my $name = trim($$keyrows{$keyid}{suite});
     next unless length $name;                      # key not assigned (anywhere in the list, not only at its end)
+    my $problem = key_holder_warning($keyid, $name, \%suites);
+    push @warnings, $problem if defined $problem;
     my $suite = norm($name);
     $keyl{$suite} .= "$keyid,";
     $$owners{$suite}{owner} = $name unless length trim($$owners{$suite}{owner});
@@ -233,6 +238,7 @@ sub main(@argv) {
       join(" ", $c[0], $c[1], quoted($c[2]), $c[3], quoted($c[4]), $c[5], quoted($c[6]), @c[7 .. 10]);
     },
   );
+  print STDERR "Warning: $_\n" for @warnings;
 
   # Disconnect
   $dbh1->disconnect();
